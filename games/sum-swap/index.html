@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sum Swap</title>
+<meta name="description" content="Sum Swap: a number logic puzzle. Swap tiles until every row and column hits its target.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, clever, puzzle-page focus
+   IDEA: a printed logic puzzle from a newspaper back page, brought to life
+   PICTURE: the board itself, big tiles with sums hanging off the edges
+   COLOUR and TYPE: mango cream paper, ink, golden tiles, raspberry selection; Archivo wide
+   LAYOUT: modest title, board centred, controls in one row below */
+:root{color-scheme:light;--bg:#fff4d6;--ink:#2b1d0e;--grey:#ffd166;--mute:#6e5028;--red:#b0123f;--ok:#047857}
+:root[data-pal=lagoon]{--bg:#d3e6c4;--ink:#0b3c49;--grey:#8fe3d6;--mute:#2f5a62;--red:#a8380a;--ok:#155e75}
+:root[data-pal=berry]{--bg:#d3e6c4;--ink:#3d0c2b;--grey:#f7b2cf;--mute:#7a3d5c;--red:#4c2fe0;--ok:#0a7a40}
+:root[data-pal=paper]{--bg:#d3e6c4;--ink:#111;--grey:#f6efe0;--mute:#555;--red:#b0001b;--ok:#0a7a40}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column;align-items:center;padding:20px 16px 40px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{width:min(520px,100%);border-top:6px solid var(--ink);padding-top:10px}
+h1{font-size:clamp(32px,7vw,46px);font-stretch:112%;font-weight:800;line-height:1.05;margin:0}
+.rule{color:var(--mute);margin:6px 0 14px;max-width:46ch}
+.levels{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.lv{font:600 15px Archivo,sans-serif;min-height:44px;padding:0 16px;border:2px solid var(--ink);background:none;color:var(--ink);border-radius:0;cursor:pointer}
+.lv[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.pals{display:none;gap:10px;margin-bottom:14px;align-items:center;color:var(--mute);font-size:14px}
+.pal{width:44px;height:44px;border:3px solid transparent;border-radius:50%;cursor:pointer;box-shadow:inset 0 0 0 2px #fff8}
+.pal[aria-pressed=true]{border-color:var(--ink)}
+.pal:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.stat{display:flex;gap:20px;font-size:15px;color:var(--mute);margin-bottom:12px;flex-wrap:wrap}
+.stat b{color:var(--ink);font-size:20px;margin-left:4px;font-variant-numeric:tabular-nums}
+</style>
+<div class="top">
+  <h1>Sum Swap</h1>
+  <p class="rule">Tap two tiles to swap them. Make every row and every column add up to the number at its end.</p>
+  <div class="levels" id="levels"></div>
+  <div class="pals"><span>Colours</span><span id="pals" style="display:flex;gap:10px"></span></div>
+  <div class="stat"><span>Moves<b id="mv">0</b></span><span>Par<b id="par">0</b></span><span>Solved<b id="won">0</b></span></div>
+</div>
+
+<style>
+.board{width:min(520px,100%);display:grid;gap:clamp(8px,2vw,12px);padding:4px 0 8px;user-select:none;touch-action:manipulation}
+.t{--sh:color-mix(in srgb,var(--grey) 62%,#000);aspect-ratio:1;display:grid;place-items:center;font-weight:800;font-stretch:112%;font-size:clamp(22px,6vw,38px);background:linear-gradient(180deg,#ffffff66 0,#ffffff00 55%),var(--grey);color:var(--ink);border:0;border-radius:clamp(10px,3vw,18px);cursor:pointer;position:relative;margin-bottom:6px;box-shadow:0 6px 0 var(--sh),0 12px 18px #0000001f,inset 0 2px 0 #ffffffaa;text-shadow:0 1px 0 #ffffff80;transition:transform .12s,box-shadow .12s,background .15s;font-family:inherit;font-variant-numeric:tabular-nums}
+.t:hover{transform:translateY(-2px);box-shadow:0 8px 0 var(--sh),0 16px 22px #00000024,inset 0 2px 0 #ffffffaa}
+.t:active{transform:translateY(4px);box-shadow:0 2px 0 var(--sh),0 4px 8px #0000001f,inset 0 2px 0 #ffffffaa}
+.t:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.t.sel{--sh:color-mix(in srgb,var(--red) 60%,#000);background:linear-gradient(180deg,#ffffff40 0,#ffffff00 55%),var(--red);color:#fff;text-shadow:0 1px 0 #0003;transform:translateY(-4px) scale(1.04);box-shadow:0 8px 0 var(--sh),0 0 0 4px color-mix(in srgb,var(--red) 30%,transparent),0 18px 26px #0000002e,inset 0 2px 0 #ffffff66}
+.t.lock::after{content:"";position:absolute;top:7px;right:7px;width:13px;height:13px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 2px #fff}
+.t.pop{animation:pop .25s}
+@keyframes pop{50%{transform:scale(.9)}}
+.sum{display:grid;place-items:center;font-weight:800;font-size:clamp(16px,4vw,24px);color:var(--mute);font-variant-numeric:tabular-nums;line-height:1.1;text-align:center;border-radius:14px;margin:2px 2px 8px;transition:background .2s,color .2s}
+.sum small{display:block;font-size:13px;font-weight:600}
+.sum.ok{color:#fff;background:var(--ok);box-shadow:0 4px 0 color-mix(in srgb,var(--ok) 60%,#000)}
+.sum.ok small{font-size:16px;font-weight:800}
+.sum.hi{color:var(--red)}
+.board.done .t{--sh:color-mix(in srgb,var(--ok) 60%,#000);background:linear-gradient(180deg,#ffffff40 0,#ffffff00 55%),var(--ok);color:#fff;text-shadow:0 1px 0 #0003;animation:win .6s backwards}
+@keyframes win{0%{transform:scale(.6) rotate(-8deg)}45%{transform:translateY(-14px) scale(1.12) rotate(4deg)}75%{transform:translateY(3px) scale(.97)}}
+.board.done .sum.ok{animation:glow 1.2s ease-out .4s}
+@keyframes glow{40%{transform:scale(1.15)}}
+#confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:10}
+.msg.win{font-size:clamp(20px,4.5vw,26px);font-weight:800;color:var(--ok);animation:rise .5s .3s backwards}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+</style>
+<div class="board" id="board" role="grid" aria-label="Puzzle board"></div>
+
+<style>
+.ctl{width:min(520px,100%);display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.b{font:600 15px Archivo,sans-serif;min-height:44px;padding:0 18px;border:0;background:var(--grey);color:var(--ink);cursor:pointer;border-radius:0}
+.b.main{background:var(--ink);color:var(--bg)}
+.b:disabled{opacity:.4;cursor:default}
+.b:focus-visible,.lv:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.msg{width:min(520px,100%);min-height:28px;margin-top:14px;font-weight:600}
+.tip{width:min(520px,100%);color:var(--mute);font-size:14px;margin-top:4px}
+</style>
+<div class="ctl">
+  <button class="b" id="undo" disabled>Undo</button>
+  <button class="b" id="hint">Hint</button>
+  <button class="b main" id="new">New puzzle</button>
+</div>
+<div class="msg" id="msg" aria-live="polite"></div>
+<p class="tip">Small number under each target = how far off you are. Hints lock one tile in place (green dot) and cost a move.</p>
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<script>
+{
+const LV=[{n:3,name:'Easy',max:9},{n:4,name:'Medium',max:9},{n:5,name:'Hard',max:9}];
+const $=id=>document.getElementById(id);
+const board=$('board'),mvEl=$('mv'),parEl=$('par'),wonEl=$('won'),msg=$('msg');
+let lv=0,sol=[],cur=[],locked=new Set(),sel=-1,moves=0,hist=[],done=false,solved=0;
+try{solved=+localStorage.getItem('sumSwapSolved')||0;lv=+localStorage.getItem('sumSwapLv')||0}catch(e){}
+wonEl.textContent=solved;
+
+$('levels').innerHTML=LV.map((l,i)=>`<button class="lv" data-i="${i}" aria-pressed="${i===lv}">${l.name} · ${l.n}×${l.n}</button>`).join('');
+$('levels').addEventListener('click',e=>{const b=e.target.closest('.lv');if(!b)return;lv=+b.dataset.i;try{localStorage.setItem('sumSwapLv',lv)}catch(er){}
+  document.querySelectorAll('.lv').forEach(x=>x.setAttribute('aria-pressed',x===b));newGame()});
+
+const PALS=[['mango','#ffd166','#b0123f'],['lagoon','#8fe3d6','#a8380a'],['berry','#f7b2cf','#4c2fe0'],['paper','#f6efe0','#b0001b']];
+let pal='mango';
+function setPal(p){pal=p;document.documentElement.dataset.pal=p;document.querySelectorAll('.pal').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===p));try{localStorage.setItem('sumSwapPal',p)}catch(e){}}
+$('pals').innerHTML=PALS.map(([p,a,b])=>`<button class="pal" data-p="${p}" aria-label="${p} colours" style="background:linear-gradient(135deg,${a} 50%,${b} 50%)"></button>`).join('');
+$('pals').addEventListener('click',e=>{const b=e.target.closest('.pal');if(b)setPal(b.dataset.p)});
+setPal(pal);
+
+// confetti burst on solve
+const cf=$('confetti'),cc=cf.getContext('2d');let bits=[],cfRun=false;
+function confetti(){
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  const dpr=devicePixelRatio||1;cf.width=innerWidth*dpr;cf.height=innerHeight*dpr;cc.setTransform(dpr,0,0,dpr,0,0);
+  const cs=getComputedStyle(document.documentElement),cols=['--grey','--red','--ok','--ink'].map(v=>cs.getPropertyValue(v).trim()).concat(['#ffffff','#ff9f1c']);
+  const r=board.getBoundingClientRect(),ox=r.left+r.width/2,oy=r.top+r.height/2;
+  for(let i=0;i<160;i++){const a=Math.random()*Math.PI*2,v=6+Math.random()*10;
+    bits.push({x:ox,y:oy,vx:Math.cos(a)*v,vy:Math.sin(a)*v-6,w:6+Math.random()*7,h:4+Math.random()*5,r:Math.random()*6,vr:(Math.random()-.5)*.4,c:cols[i%cols.length],l:1})}
+  if(!cfRun){cfRun=true;requestAnimationFrame(tick)}}
+function tick(){
+  cc.clearRect(0,0,innerWidth,innerHeight);
+  bits.forEach(b=>{b.vy+=.32;b.vx*=.985;b.vy*=.985;b.x+=b.vx;b.y+=b.vy;b.r+=b.vr;b.l-=.006;
+    cc.save();cc.globalAlpha=Math.max(0,Math.min(1,b.l*2));cc.translate(b.x,b.y);cc.rotate(b.r);cc.scale(1,Math.cos(b.r*2));cc.fillStyle=b.c;cc.fillRect(-b.w/2,-b.h/2,b.w,b.h);cc.restore()});
+  bits=bits.filter(b=>b.l>0&&b.y<innerHeight+40);
+  if(bits.length)requestAnimationFrame(tick);else{cfRun=false;cc.clearRect(0,0,innerWidth,innerHeight)}}
+
+const rnd=m=>1+Math.floor(Math.random()*m);
+function sums(g,n){const r=Array(n).fill(0),c=Array(n).fill(0);g.forEach((v,i)=>{r[Math.floor(i/n)]+=v;c[i%n]+=v});return{r,c}}
+function isSolved(g,n){const a=sums(g,n),b=sums(sol,n);return a.r.every((v,i)=>v===b.r[i])&&a.c.every((v,i)=>v===b.c[i])}
+function minSwaps(a,b){ // greedy count of swaps to turn a into b (works with duplicates)
+  a=a.slice();let s=0;
+  for(let i=0;i<a.length;i++){if(a[i]===b[i])continue;
+    let j=-1;for(let k=i+1;k<a.length;k++)if(a[k]===b[i]&&a[i]===b[k]){j=k;break}
+    if(j<0)for(let k=i+1;k<a.length;k++)if(a[k]===b[i]&&a[k]!==b[k]){j=k;break}
+    [a[i],a[j]]=[a[j],a[i]];s++}
+  return s}
+function newGame(){
+  const {n,max}=LV[lv];
+  sol=Array.from({length:n*n},()=>rnd(max));
+  // shuffle by random swaps so it's always reachable, but not already solved
+  do{cur=sol.slice();for(let k=0;k<n*n*3;k++){const i=Math.floor(Math.random()*n*n),j=Math.floor(Math.random()*n*n);[cur[i],cur[j]]=[cur[j],cur[i]]}}
+  while(isSolved(cur,n));
+  locked=new Set();sel=-1;moves=0;hist=[];done=false;
+  parEl.textContent=minSwaps(cur,sol);msg.textContent='';msg.classList.remove('win');
+  render()}
+function render(){
+  const {n}=LV[lv],a=sums(cur,n),t=sums(sol,n);
+  board.style.gridTemplateColumns=`repeat(${n},minmax(0,1fr)) minmax(0,.8fr)`;
+  board.classList.toggle('done',done);
+  let h='';
+  for(let r=0;r<n;r++){
+    for(let c=0;c<n;c++){const i=r*n+c;
+      h+=`<button class="t${i===sel?' sel':''}${locked.has(i)?' lock':''}" data-i="${i}"${done?` style="animation-delay:${(r+c)*70}ms"`:''} aria-label="Row ${r+1} column ${c+1}, ${cur[i]}${locked.has(i)?', locked':''}">${cur[i]}</button>`}
+    h+=cell(a.r[r],t.r[r])}
+  for(let c=0;c<n;c++)h+=cell(a.c[c],t.c[c]);
+  h+='<div></div>';
+  board.innerHTML=h;
+  mvEl.textContent=moves;$('undo').disabled=!hist.length||done;
+}
+function cell(have,want){const d=have-want;
+  return `<div class="sum${d===0?' ok':Math.abs(d)>6?' hi':''}">${want}<small>${d===0?'✓':(d>0?'+':'')+d}</small></div>`}
+board.addEventListener('click',e=>{
+  const b=e.target.closest('.t');if(!b||done)return;
+  const i=+b.dataset.i;
+  if(locked.has(i)){msg.textContent='That tile is locked by a hint.';return}
+  if(sel<0){sel=i;render();focusTile(i);return}
+  if(sel===i){sel=-1;render();focusTile(i);return}
+  swap(sel,i,true);const j=i;sel=-1;render();
+  board.querySelector(`[data-i="${j}"]`)?.classList.add('pop');
+  focusTile(j);check()});
+function focusTile(i){board.querySelector(`[data-i="${i}"]`)?.focus()}
+function swap(i,j,rec){if(rec)hist.push([i,j,[...locked]]);[cur[i],cur[j]]=[cur[j],cur[i]];moves++}
+function check(){
+  const {n}=LV[lv];
+  if(isSolved(cur,n)){done=true;solved++;try{localStorage.setItem('sumSwapSolved',solved)}catch(e){}
+    wonEl.textContent=solved;const p=+parEl.textContent;
+    msg.textContent=moves<=p?`Solved in ${moves}! At or under par, sharp thinking.`:moves<=p+3?`Solved in ${moves}! Close to par (${p}).`:`Solved in ${moves}! Par was ${p}, can you get closer next time?`;
+    msg.classList.add('win');
+    render();setTimeout(confetti,250)}
+  else{msg.textContent='';msg.classList.remove('win')}}
+$('undo').addEventListener('click',()=>{const h=hist.pop();if(!h)return;[cur[h[0]],cur[h[1]]]=[cur[h[1]],cur[h[0]]];locked=new Set(h[2]);moves++;sel=-1;msg.textContent='Undo counts as a move.';render()});
+$('hint').addEventListener('click',()=>{
+  if(done)return;
+  const i=cur.findIndex((v,k)=>v!==sol[k]&&!locked.has(k));
+  if(i<0){msg.textContent='No hint needed, every tile already fits a solution.';return}
+  let j=cur.findIndex((v,k)=>k!==i&&!locked.has(k)&&v===sol[i]&&cur[k]!==sol[k]);
+  if(j<0)j=cur.findIndex((v,k)=>k!==i&&!locked.has(k)&&v===sol[i]);
+  swap(i,j,true);locked.add(i);sel=-1;msg.textContent='One tile placed and locked.';render();check()});
+$('new').addEventListener('click',newGame);
+newGame();
+}
+</script>
+</body>
+</html>

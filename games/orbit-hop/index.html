@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Orbit Hop</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful, arcade, one-thumb
+   IDEA: a tiny comet hopping between planetary orbits, like a toy orrery
+   PICTURE: the live game board itself, a glowing planet with two rings
+   COLOUR and TYPE: deep sea-teal space, coral comet, warm cream stars; Fredoka
+   LAYOUT: modest title, game cabinet centred, score row, hint line */
+:root{color-scheme:light;--bg:#ffe1d4;--ink:#3a1410;--cab:#0c2a33;--coral:#ff6b4a;--cream:#ffe9b8;--mute:#8a4a3e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Fredoka,system-ui,sans-serif;overflow-x:clip;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{width:min(560px,100%);display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(30px,6vw,42px);line-height:1.05;margin:4px 0 8px;font-weight:700}
+.scores{display:flex;gap:18px;font-size:15px;color:var(--mute)}
+.scores b{color:var(--ink);font-size:22px;margin-left:4px}
+.cab{position:relative;width:min(560px,100%);aspect-ratio:1;background:radial-gradient(circle at 50% 45%,#134551 0,#0c2a33 55%,#061418 100%);border-radius:28px;box-shadow:0 20px 50px #0005,inset 0 0 0 3px #ffffff14;overflow:hidden;touch-action:manipulation;user-select:none;cursor:pointer}
+.cab canvas{position:absolute;inset:0;width:100%;height:100%}
+.over{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#fff;background:#06141899;transition:opacity .25s}
+.over.hide{opacity:0;pointer-events:none}
+.over h2{font-size:clamp(28px,6vw,40px);margin:0 0 6px;line-height:1.05}
+.over p{margin:0 0 18px;color:#cfe3df;max-width:30ch}
+.btn{font:700 18px Fredoka,sans-serif;background:var(--coral);color:#fff;border:0;border-radius:999px;padding:12px 30px;min-height:44px;cursor:pointer;box-shadow:0 6px 0 #c2442b}
+.btn:active{transform:translateY(3px);box-shadow:0 3px 0 #c2442b}
+.btn:focus-visible{outline:3px solid var(--cream);outline-offset:3px}
+.hint{color:var(--mute);font-size:14px;margin:12px 0 0;text-align:center}
+</style>
+<header>
+  <h1>Orbit Hop</h1>
+  <div class="scores"><span>Score<b id="sc">0</b></span><span>Best<b id="bs">0</b></span></div>
+</header>
+<div class="cab" id="cab">
+  <canvas id="cv"></canvas>
+  <div class="over" id="ov">
+    <div>
+      <h2 id="ovT">Orbit Hop</h2>
+      <p id="ovP">Tap, click or press space to hop between orbits. Grab stars, dodge rocks. It gets faster.</p>
+      <button class="btn" id="go">Play</button>
+    </div>
+  </div>
+</div>
+<p class="hint">One button: tap anywhere on the board · Space or ↑ on a keyboard</p>
+
+<script>
+{
+const cv=document.getElementById('cv'),cx=cv.getContext('2d'),cab=document.getElementById('cab');
+const ov=document.getElementById('ov'),ovT=document.getElementById('ovT'),ovP=document.getElementById('ovP'),go=document.getElementById('go');
+const scEl=document.getElementById('sc'),bsEl=document.getElementById('bs');
+let W=0,D=1,best=0;
+try{best=+localStorage.getItem('orbitHopBest')||0}catch(e){}
+bsEl.textContent=best;
+const RINGS=[0.22,0.33,0.44]; // radius as fraction of size
+const bgStars=Array.from({length:70},()=>({x:Math.random(),y:Math.random(),r:Math.random()*1.4+.3,t:Math.random()*6}));
+let st; // state
+function reset(){st={on:false,ang:-Math.PI/2,ring:1,rDraw:RINGS[1],spd:1.1,score:0,items:[],spawn:0,t:0,parts:[],trail:[],shake:0,dir:1}}
+reset();
+function size(){D=devicePixelRatio||1;W=cab.clientWidth;cv.width=W*D;cv.height=W*D;cx.setTransform(D,0,0,D,0,0)}
+const ro=new ResizeObserver(size);ro.observe(cab);size();
+
+function start(){reset();st.on=true;ov.classList.add('hide');scEl.textContent=0;last=performance.now()}
+function hop(){
+  if(!st.on)return;
+  // bounce between rings: 0->1->2->1->0...
+  if(st.ring===2)st.dir=-1;else if(st.ring===0)st.dir=1;
+  st.ring+=st.dir;
+  burst(st.ang,st.rDraw,'#ffe9b8',6);
+}
+function end(){
+  st.on=false;st.shake=14;burst(st.ang,st.rDraw,'#ff6b4a',30);
+  if(st.score>best){best=st.score;bsEl.textContent=best;try{localStorage.setItem('orbitHopBest',best)}catch(e){}}
+  setTimeout(()=>{ovT.textContent=st.score>=best&&st.score>0?'New best!':'Crash!';ovP.textContent='You scored '+st.score+'. Best is '+best+'.';go.textContent='Play again';ov.classList.remove('hide');go.focus()},600);
+}
+function spawn(){
+  // place something ahead of the comet on a random ring
+  const a=st.ang+Math.PI*(0.9+Math.random()*0.5);
+  const ring=Math.floor(Math.random()*3);
+  const star=Math.random()<0.38;
+  st.items.push({a,ring,star,spin:Math.random()*6,life:0,sz:star?1:0.8+Math.random()*0.5});
+}
+function burst(a,r,c,n){
+  const p=pos(a,r);
+  for(let i=0;i<n;i++){const k=Math.random()*Math.PI*2,v=40+Math.random()*120;st.parts.push({x:p.x,y:p.y,vx:Math.cos(k)*v,vy:Math.sin(k)*v,l:0.6,c})}
+}
+function pos(a,r){return{x:W/2+Math.cos(a)*r*W,y:W/2+Math.sin(a)*r*W}}
+function angDiff(a,b){let d=(a-b)%(Math.PI*2);if(d<-Math.PI)d+=Math.PI*2;if(d>Math.PI)d-=Math.PI*2;return d}
+
+let last=performance.now();
+function loop(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  update(dt);draw(now/1000);
+  requestAnimationFrame(loop);
+}
+function update(dt){
+  st.t+=dt;
+  st.parts=st.parts.filter(p=>(p.l-=dt)>0);
+  st.parts.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.96;p.vy*=.96});
+  st.shake*=0.88;
+  if(!st.on)return;
+  st.spd=1.1+st.t*0.025;
+  // angular speed scaled so the outer ring isn't brutally fast
+  st.ang+=st.spd*dt*(0.33/ (st.rDraw+0.1))*1.3;
+  st.rDraw+=(RINGS[st.ring]-st.rDraw)*Math.min(1,dt*14);
+  st.trail.push(pos(st.ang,st.rDraw));if(st.trail.length>18)st.trail.shift();
+  st.spawn-=dt;
+  if(st.spawn<=0){spawn();st.spawn=Math.max(0.35,1.1-st.t*0.012)*(0.7+Math.random()*0.6)}
+  for(const it of st.items){
+    it.life+=dt;it.spin+=dt*(it.star?2:0.8);
+    const d=Math.abs(angDiff(it.a,st.ang))*RINGS[it.ring]*W;
+    const rd=Math.abs(RINGS[it.ring]-st.rDraw)*W;
+    if(d<16*it.sz+8&&rd<16){
+      if(it.star){it.dead=true;st.score++;scEl.textContent=st.score;burst(it.a,RINGS[it.ring],'#ffe9b8',14)}
+      else{end();return}
+    }
+    // remove once the comet has passed by a full lap
+    if(st.ang>it.a+0.6)it.dead=true;
+  }
+  st.items=st.items.filter(i=>!i.dead);
+}
+function draw(t){
+  const s=W;cx.save();cx.clearRect(0,0,s,s);
+  if(st.shake>0.5)cx.translate((Math.random()-.5)*st.shake,(Math.random()-.5)*st.shake);
+  for(const b of bgStars){cx.globalAlpha=.35+.35*Math.sin(t*1.5+b.t);cx.fillStyle='#ffe9b8';cx.beginPath();cx.arc(b.x*s,b.y*s,b.r,0,7);cx.fill()}
+  cx.globalAlpha=1;
+  // rings
+  RINGS.forEach((r,i)=>{cx.strokeStyle=i===st.ring&&st.on?'#ffffff40':'#ffffff1c';cx.lineWidth=2;cx.setLineDash([4,8]);cx.beginPath();cx.arc(s/2,s/2,r*s,0,7);cx.stroke()});
+  cx.setLineDash([]);
+  // planet
+  const pr=s*0.12,g=cx.createRadialGradient(s/2-pr*.35,s/2-pr*.4,pr*.1,s/2,s/2,pr);
+  g.addColorStop(0,'#7fe0c8');g.addColorStop(.6,'#1f9c8a');g.addColorStop(1,'#0b4f4a');
+  cx.fillStyle='#00000040';cx.beginPath();cx.arc(s/2+4,s/2+6,pr,0,7);cx.fill();
+  cx.fillStyle=g;cx.beginPath();cx.arc(s/2,s/2,pr,0,7);cx.fill();
+  cx.fillStyle='#ffffff22';cx.beginPath();cx.ellipse(s/2-pr*.2,s/2+pr*.25,pr*.55,pr*.14,-.3,0,7);cx.fill();
+  cx.fillStyle='#0b4f4a88';cx.beginPath();cx.arc(s/2+pr*.35,s/2-pr*.1,pr*.16,0,7);cx.fill();
+  // planet face, it watches you
+  const look=pos(st.ang,0.02);
+  cx.fillStyle='#062a28';[-1,1].forEach(k=>{cx.beginPath();cx.arc(look.x+k*pr*.28-s/2+s/2,look.y-pr*.12,pr*.08,0,7);cx.fill()});
+  cx.strokeStyle='#062a28';cx.lineWidth=2.5;cx.beginPath();
+  if(st.on)cx.arc(look.x,look.y+pr*.1,pr*.18,.2,Math.PI-.2);else cx.arc(look.x,look.y+pr*.32,pr*.15,Math.PI+.3,-.3);
+  cx.stroke();
+  // items
+  for(const it of st.items){
+    const p=pos(it.a,RINGS[it.ring]),pop=Math.min(1,it.life*4);
+    cx.save();cx.translate(p.x,p.y);cx.rotate(it.spin);cx.scale(pop,pop);
+    if(it.star){
+      cx.fillStyle='#ffe9b8';cx.shadowColor='#ffe9b8';cx.shadowBlur=14;cx.beginPath();
+      for(let i=0;i<10;i++){const r=i%2?5:12,k=i*Math.PI/5;cx.lineTo(Math.cos(k)*r,Math.sin(k)*r)}
+      cx.closePath();cx.fill();
+    }else{
+      const r=13*it.sz;cx.fillStyle='#5b4a52';cx.beginPath();
+      for(let i=0;i<9;i++){const k=i*Math.PI*2/9,rr=r*(0.8+((i*37)%5)/20);cx.lineTo(Math.cos(k)*rr,Math.sin(k)*rr)}
+      cx.closePath();cx.fill();
+      cx.fillStyle='#3a2e35';cx.beginPath();cx.arc(r*.25,r*.2,r*.25,0,7);cx.fill();
+      cx.fillStyle='#ffffff20';cx.beginPath();cx.arc(-r*.3,-r*.3,r*.3,0,7);cx.fill();
+    }
+    cx.restore();
+  }
+  // comet trail + body
+  if(st.on||st.shake>1){
+    st.trail.forEach((p,i)=>{const k=i/st.trail.length;cx.globalAlpha=k*.6;cx.fillStyle='#ff6b4a';cx.beginPath();cx.arc(p.x,p.y,3+k*7,0,7);cx.fill()});
+    cx.globalAlpha=1;
+    if(st.on){const p=pos(st.ang,st.rDraw);cx.shadowColor='#ff6b4a';cx.shadowBlur=20;cx.fillStyle='#ff8a6e';cx.beginPath();cx.arc(p.x,p.y,11,0,7);cx.fill();cx.shadowBlur=0;cx.fillStyle='#fff3e8';cx.beginPath();cx.arc(p.x-3,p.y-3,4,0,7);cx.fill()}
+  }
+  // particles
+  for(const p of st.parts){cx.globalAlpha=Math.max(0,p.l/0.6);cx.fillStyle=p.c;cx.beginPath();cx.arc(p.x,p.y,2.5,0,7);cx.fill()}
+  cx.restore();
+}
+cab.addEventListener('pointerdown',e=>{if(e.target===go)return;if(st.on){e.preventDefault();hop()}});
+go.addEventListener('click',e=>{e.stopPropagation();start()});
+addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='ArrowUp'){e.preventDefault();if(st.on)hop();else if(!ov.classList.contains('hide'))start()}});
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
