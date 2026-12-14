@@ -17,11 +17,14 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Fredoka,system-ui,sans-serif;overflow-x:clip;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:16px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<script src="../analytics.js"></script>
 </head>
 <body>
 <style>
 header{width:min(560px,100%);display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
 h1{font-size:clamp(30px,6vw,42px);line-height:1.05;margin:4px 0 8px;font-weight:700}
+.home{color:var(--ink);text-decoration:none;margin-right:4px}
+.home:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
 .scores{display:flex;gap:18px;font-size:15px;color:var(--mute)}
 .scores b{color:var(--ink);font-size:22px;margin-left:4px}
 .cab{position:relative;width:min(560px,100%);aspect-ratio:1;background:radial-gradient(circle at 50% 45%,#134551 0,#0c2a33 55%,#061418 100%);border-radius:28px;box-shadow:0 20px 50px #0005,inset 0 0 0 3px #ffffff14;overflow:hidden;touch-action:manipulation;user-select:none;cursor:pointer}
@@ -36,7 +39,7 @@ h1{font-size:clamp(30px,6vw,42px);line-height:1.05;margin:4px 0 8px;font-weight:
 .hint{color:var(--mute);font-size:14px;margin:12px 0 0;text-align:center}
 </style>
 <header>
-  <h1>Orbit Hop</h1>
+  <h1><a class="home" href="../" aria-label="All games">←</a> Orbit Hop</h1>
   <div class="scores"><span>Score<b id="sc">0</b></span><span>Best<b id="bs">0</b></span></div>
 </header>
 <div class="cab" id="cab">
@@ -67,7 +70,7 @@ reset();
 function size(){D=devicePixelRatio||1;W=cab.clientWidth;cv.width=W*D;cv.height=W*D;cx.setTransform(D,0,0,D,0,0)}
 const ro=new ResizeObserver(size);ro.observe(cab);size();
 
-function start(){reset();st.on=true;ov.classList.add('hide');scEl.textContent=0;last=performance.now()}
+function start(){QG.track('orbit-hop/start');reset();st.on=true;ov.classList.add('hide');scEl.textContent=0;last=performance.now()}
 function hop(){
   if(!st.on)return;
   // bounce between rings: 0->1->2->1->0...
@@ -75,7 +78,7 @@ function hop(){
   st.ring+=st.dir;
   burst(st.ang,st.rDraw,'#ffe9b8',6);
 }
-function end(){
+function end(){QG.track('orbit-hop/score',st.score<5?'0-4':st.score<10?'5-9':st.score<20?'10-19':st.score<40?'20-39':'40+');
   st.on=false;st.shake=14;burst(st.ang,st.rDraw,'#ff6b4a',30);
   if(st.score>best){best=st.score;bsEl.textContent=best;try{localStorage.setItem('orbitHopBest',best)}catch(e){}}
   setTimeout(()=>{ovT.textContent=st.score>=best&&st.score>0?'New best!':'Crash!';ovP.textContent='You scored '+st.score+'. Best is '+best+'.';go.textContent='Play again';ov.classList.remove('hide');go.focus()},600);

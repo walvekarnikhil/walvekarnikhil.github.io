@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QuickGames</title>
+<meta name="description" content="Little games made at home: Sum Swap and Orbit Hop.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<script src="analytics.js"></script>
+<style>
+/* Mango look shared with Sum Swap: cream paper, ink, golden tiles, raspberry accent */
+:root{color-scheme:light;--bg:#fff4d6;--ink:#2b1d0e;--gold:#ffd166;--mute:#6e5028;--red:#b0123f;--ok:#047857}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Archivo,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:28px 16px 48px;min-height:100vh}
+main{width:min(760px,100%)}
+.top{border-top:6px solid var(--ink);padding-top:12px;margin-bottom:26px}
+h1{font-size:clamp(40px,9vw,64px);font-stretch:118%;font-weight:800;line-height:1;margin:0;display:flex;gap:.12em;flex-wrap:wrap}
+h1 span{display:inline-grid;place-items:center;width:1.15em;height:1.15em;background:linear-gradient(180deg,#ffffff66 0,#ffffff00 55%),var(--gold);border-radius:.2em;box-shadow:0 .09em 0 color-mix(in srgb,var(--gold) 62%,#000),inset 0 2px 0 #ffffffaa;font-size:.8em}
+h1 span:nth-child(5){background:var(--red);color:#fff;box-shadow:0 .09em 0 color-mix(in srgb,var(--red) 60%,#000)}
+.lead{color:var(--mute);margin:16px 0 0;max-width:44ch;font-size:18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:22px}
+.card{display:flex;flex-direction:column;text-decoration:none;color:var(--ink);background:#fffaf0;border-radius:22px;overflow:hidden;box-shadow:0 8px 0 #e8c97a,0 16px 30px #0000001a;transition:transform .15s,box-shadow .15s}
+.card:hover{transform:translateY(-4px);box-shadow:0 12px 0 #e8c97a,0 22px 34px #00000022}
+.card:active{transform:translateY(4px);box-shadow:0 4px 0 #e8c97a,0 8px 14px #0000001a}
+.card:focus-visible{outline:4px solid var(--red);outline-offset:4px}
+.art{aspect-ratio:16/10;display:grid;place-items:center;position:relative;overflow:hidden}
+.art.ss{background:#ffe7a6}
+.art.oh{background:radial-gradient(circle at 50% 50%,#134551 0,#0c2a33 55%,#061418 100%)}
+.body{padding:16px 20px 20px;display:flex;flex-direction:column;gap:6px;flex:1}
+h2{margin:0;font-size:28px;font-weight:800;font-stretch:112%;line-height:1.1}
+.oh-t{font-family:Fredoka,sans-serif;font-weight:700;font-stretch:normal}
+.body p{margin:0;color:var(--mute)}
+.meta{display:flex;justify-content:space-between;align-items:center;margin-top:auto;padding-top:12px;gap:10px;flex-wrap:wrap}
+.best{font-size:15px;color:var(--mute)}
+.best b{color:var(--ink);font-size:19px;margin-left:4px;font-variant-numeric:tabular-nums}
+.play{font:700 17px Archivo,sans-serif;background:var(--ink);color:var(--bg);padding:10px 22px;border-radius:999px;min-height:44px;display:inline-flex;align-items:center}
+/* mini Sum Swap board */
+.mini{display:grid;grid-template-columns:repeat(3,44px) 34px;gap:8px;transform:rotate(-4deg)}
+.mini i{width:44px;height:44px;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:22px;background:linear-gradient(180deg,#ffffff66 0,#ffffff00 55%),var(--gold);border-radius:10px;box-shadow:0 4px 0 color-mix(in srgb,var(--gold) 62%,#000)}
+.mini i.s{background:var(--red);color:#fff;box-shadow:0 4px 0 color-mix(in srgb,var(--red) 60%,#000);transform:translateY(-3px)}
+.mini b{display:grid;place-items:center;color:var(--mute);font-size:18px}
+.mini b.ok{background:var(--ok);color:#fff;border-radius:8px}
+/* mini Orbit Hop */
+.orbit{width:70%;aspect-ratio:1;max-width:190px;position:relative}
+.orbit .r{position:absolute;border:2px dashed #ffffff40;border-radius:50%}
+.orbit .r1{inset:0}.orbit .r2{inset:18%}.orbit .r3{inset:36%;border:0;background:radial-gradient(circle at 35% 35%,#8ff0d0,#1f8f7a);box-shadow:0 0 30px #8ff0d055}
+.orbit .spin{position:absolute;inset:0;animation:spin 4s linear infinite}
+.orbit .c{position:absolute;top:-7px;left:calc(50% - 7px);width:14px;height:14px;border-radius:50%;background:#ff6b4a;box-shadow:0 0 14px #ff6b4a}
+.orbit .st{position:absolute;color:#ffe9b8;font-size:16px}
+@keyframes spin{to{transform:rotate(360deg)}}
+footer{margin-top:34px;color:var(--mute);font-size:15px;text-align:center}
+footer a{color:var(--ink)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <h1 aria-label="QuickGames"><span aria-hidden="true">Q</span><span aria-hidden="true">u</span><span aria-hidden="true">i</span><span aria-hidden="true">c</span><span aria-hidden="true">k</span><b style="margin-left:.2em;font-weight:inherit">Games</b></h1>
+    <p class="lead">Little games made at home. Pick one and see if you can beat your best.</p>
+  </div>
+  <div class="grid">
+    <a class="card" href="sum-swap/" data-game="sum-swap">
+      <div class="art ss" aria-hidden="true">
+        <div class="mini"><i>4</i><i class="s">7</i><i>2</i><b class="ok">13</b><i>5</i><i>1</i><i class="s">9</i><b>12</b><i>3</i><i>8</i><i>6</i><b>17</b></div>
+      </div>
+      <div class="body">
+        <h2>Sum Swap</h2>
+        <p>Swap tiles until every row and column adds up to its target. A brain-teaser for number lovers.</p>
+        <div class="meta"><span class="best">Puzzles solved<b id="ss-best">0</b></span><span class="play">Play</span></div>
+      </div>
+    </a>
+    <a class="card" href="orbit-hop/" data-game="orbit-hop">
+      <div class="art oh" aria-hidden="true">
+        <div class="orbit"><div class="r r1"></div><div class="r r2"></div><div class="r r3"></div>
+          <span class="st" style="top:10%;left:80%">★</span><span class="st" style="top:72%;left:8%">★</span>
+          <div class="spin"><div class="c"></div></div></div>
+      </div>
+      <div class="body">
+        <h2 class="oh-t">Orbit Hop</h2>
+        <p>One button, endless space. Hop your comet between orbits, grab stars and dodge rocks.</p>
+        <div class="meta"><span class="best">Best score<b id="oh-best">0</b></span><span class="play">Play</span></div>
+      </div>
+    </a>
+  </div>
+  <footer>More games coming soon · <a href="../">walvekarnikhil.github.io</a></footer>
+</main>
+<script>
+try{
+  document.getElementById('ss-best').textContent=+localStorage.getItem('sumSwapSolved')||0;
+  document.getElementById('oh-best').textContent=+localStorage.getItem('orbitHopBest')||0;
+}catch(e){}
+document.querySelectorAll('.card').forEach(function(a){a.addEventListener('click',function(){QG.track('home/pick',a.dataset.game)})});
+</script>
+</body>
+</html>

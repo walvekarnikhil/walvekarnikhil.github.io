@@ -21,9 +21,12 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column;align-items:center;padding:20px 16px 40px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<script src="../analytics.js"></script>
 </head>
 <body>
 <style>
+.home{display:inline-block;color:var(--ink);font-weight:600;margin-bottom:6px;min-height:24px}
+.home:focus-visible{outline:3px solid var(--red);outline-offset:2px}
 .top{width:min(520px,100%);border-top:6px solid var(--ink);padding-top:10px}
 h1{font-size:clamp(32px,7vw,46px);font-stretch:112%;font-weight:800;line-height:1.05;margin:0}
 .rule{color:var(--mute);margin:6px 0 14px;max-width:46ch}
@@ -38,6 +41,7 @@ h1{font-size:clamp(32px,7vw,46px);font-stretch:112%;font-weight:800;line-height:
 .stat b{color:var(--ink);font-size:20px;margin-left:4px;font-variant-numeric:tabular-nums}
 </style>
 <div class="top">
+  <a class="home" href="../">← All games</a>
   <h1>Sum Swap</h1>
   <p class="rule">Tap two tiles to swap them. Make every row and every column add up to the number at its end.</p>
   <div class="levels" id="levels"></div>
@@ -135,7 +139,7 @@ function minSwaps(a,b){ // greedy count of swaps to turn a into b (works with du
     if(j<0)for(let k=i+1;k<a.length;k++)if(a[k]===b[i]&&a[k]!==b[k]){j=k;break}
     [a[i],a[j]]=[a[j],a[i]];s++}
   return s}
-function newGame(){
+function newGame(){QG.track('sum-swap/start',LV[lv].name);
   const {n,max}=LV[lv];
   sol=Array.from({length:n*n},()=>rnd(max));
   // shuffle by random swaps so it's always reachable, but not already solved
@@ -173,7 +177,7 @@ function focusTile(i){board.querySelector(`[data-i="${i}"]`)?.focus()}
 function swap(i,j,rec){if(rec)hist.push([i,j,[...locked]]);[cur[i],cur[j]]=[cur[j],cur[i]];moves++}
 function check(){
   const {n}=LV[lv];
-  if(isSolved(cur,n)){done=true;solved++;try{localStorage.setItem('sumSwapSolved',solved)}catch(e){}
+  if(isSolved(cur,n)){done=true;solved++;QG.track('sum-swap/solved',LV[lv].name+'-'+(moves<=+parEl.textContent?'par':'over-par'));try{localStorage.setItem('sumSwapSolved',solved)}catch(e){}
     wonEl.textContent=solved;const p=+parEl.textContent;
     msg.textContent=moves<=p?`Solved in ${moves}! At or under par, sharp thinking.`:moves<=p+3?`Solved in ${moves}! Close to par (${p}).`:`Solved in ${moves}! Par was ${p}, can you get closer next time?`;
     msg.classList.add('win');
